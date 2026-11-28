@@ -9,7 +9,8 @@ Two modes
            train on it (same setup as the final model of p5_run_experiments.py)
            clips: per step the best-predicted source videos, plus wrongly predicted ones
   --test   held-out test videos (data/test_videos/<step>/*.mp4, keypoints from
-           `p1_create_raw_keypoints.py --local --test`), predicted by the model trained by p3
+           `p1_create_raw_keypoints.py --local --test`), predicted by the model trained by p3,
+           followed by --wrong N cross-validation videos whose verdict was wrong (0 to skip)
 
 Run from final_project/ :
     python scripts/p6_make_demo.py              # -> data/output/demo.mp4
@@ -208,6 +209,29 @@ def write_video(chunks, path):
     return n / FPS
 
 
+def pick_cv(preds, names, per_step, n_wrong):
+    """Source videos (no mirrored copies): best-predicted per step, then the worst wrong ones."""
+    pairs = json.loads((ROOT / "data" / "mirror_pairs.json").read_text(encoding="utf-8"))
+    info = []
+    for p, pr in preds.items():
+        if f"{p.parent.name}/{p.stem}" in pairs:              # originals only, no mirrored copies
+            continue
+        true = p.parent.name
+        info.append({"p": p, "true": true, "ok": names[int(pr.mean(0).argmax())] == true,
+                     "acc": float((pr.argmax(1) == names.index(true)).mean()), "n": len(pr)})
+    good = []
+    for st in names:
+        g = sorted([i for i in info if i["true"] == st and i["ok"] and i["n"] >= 5],
+                   key=lambda i: (-i["acc"], -i["n"]))
+        good += [i["p"] for i in g[:per_step]]
+    wrong = [i["p"] for i in sorted([i for i in info if not i["ok"]], key=lambda i: i["acc"])[:n_wrong]]
+    return good, wrong
+
+
+def video_ok(pr, p, names):
+    return names[int(pr.mean(0).argmax())] == p.parent.name
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--test", action="store_true")
@@ -216,54 +240,59 @@ def main():
     ap.add_argument("--seconds", type=float, default=7)
     args = ap.parse_args()
 
+    raw_dir, test_dir = ROOT / "data" / "raw_videos", ROOT / "data" / "test_videos"
+    cv_how = "5-fold 교차검증: 각 영상은 그 영상을 학습하지 않은 모델이 예측"
+    # items: (npz, video folder, probs, names); sections: (index of first item, card title, card lines)
+    items, sections, summary = [], [], []
     if args.test:
         preds, names = test_predictions()
-        video_dir = ROOT / "data" / "test_videos"
         if not preds:
             sys.exit("no test keypoints: put videos in data/test_videos/<step>/ and run "
                      "p1_create_raw_keypoints.py --local --test")
-        chosen = sorted(preds)
-        how = "테스트 영상 (학습에 쓰지 않은 다른 사람의 영상)"
+        items += [(p, test_dir, preds[p], names) for p in sorted(preds)]
+        n_ok = sum(video_ok(pr, p, names) for p, pr in preds.items())
+        n_win = sum(len(pr) for pr in preds.values())
+        w_ok = sum(int((pr.argmax(1) == names.index(p.parent.name)).sum()) for p, pr in preds.items())
+        summary.append(f"테스트 영상: {len(preds)}개 중 {n_ok}개 정답, 1초 조각 {n_win}개 중 {w_ok}개 정답 ({w_ok / n_win:.1%})")
+        how = "테스트 영상 (학습에 쓰지 않은 영상) + 교차검증에서 틀린 영상"
         out_path = ROOT / "data" / "output" / "demo_test.mp4"
+        if args.wrong:
+            cv, cv_names = cv_predictions()
+            _, wrong = pick_cv(cv, cv_names, 0, args.wrong)
+            sections.append((len(items), "틀린 예측 예시",
+                             ["교차검증에서 영상 전체 판정이 틀린 영상",
+                              "(각 영상은 그 영상을 학습하지 않은 fold 모델이 예측)"]))
+            items += [(p, raw_dir, cv[p], cv_names) for p in wrong]
+            cv_ok = sum(video_ok(pr, p, cv_names) for p, pr in cv.items())
+            summary.append(f"교차검증 전체: 영상 {len(cv)}개 중 {cv_ok}개 정답 ({cv_ok / len(cv):.1%})")
     else:
         preds, names = cv_predictions()
-        video_dir = ROOT / "data" / "raw_videos"
-        pairs = json.loads((ROOT / "data" / "mirror_pairs.json").read_text(encoding="utf-8"))
-        info = []
-        for p, pr in preds.items():
-            if f"{p.parent.name}/{p.stem}" in pairs:              # originals only, no mirrored copies
-                continue
-            true = p.parent.name
-            info.append({"p": p, "true": true, "ok": names[int(pr.mean(0).argmax())] == true,
-                         "acc": float((pr.argmax(1) == names.index(true)).mean()), "n": len(pr)})
-        chosen = []
-        for st in names:
-            good = sorted([i for i in info if i["true"] == st and i["ok"] and i["n"] >= 5],
-                          key=lambda i: (-i["acc"], -i["n"]))
-            chosen += [i["p"] for i in good[:args.per_step]]
-        wrong = sorted([i for i in info if not i["ok"]], key=lambda i: i["acc"])
-        chosen += [i["p"] for i in wrong[:args.wrong]]
-        how = "5-fold 교차검증: 각 영상은 그 영상을 학습하지 않은 모델이 예측"
+        good, wrong = pick_cv(preds, names, args.per_step, args.wrong)
+        items += [(p, raw_dir, preds[p], names) for p in good + wrong]
+        how = cv_how
         out_path = ROOT / "data" / "output" / "demo.mp4"
+        all_ok = sum(video_ok(pr, p, names) for p, pr in preds.items())
+        summary.append(f"교차검증 전체: 영상 {len(preds)}개 중 {all_ok}개 정답 ({all_ok / len(preds):.1%})")
 
     chunks = [[card_frame("K-pop 기본 스텝 분류 데모",
                           ["• 크랩   • 펭귄   • 힙합 투스텝   • 찰스턴   • 리버스 런닝맨",
                            "MediaPipe 3D 관절 좌표 (하체 10개) → 1D CNN",
                            "1초(30프레임) 조각마다 예측하고, 영상 전체는 조각 확률의 평균으로 판정"],
                           sub=how)] * int(4 * FPS)]
+    sec_at = {i: (t, ln) for i, t, ln in sections}
     results = []
-    for i, p in enumerate(chosen, 1):
-        video = next(video_dir.joinpath(p.parent.name).glob(f"{p.stem}.*"))
-        frames, ok = clip_frames(video, p, preds[p], names, p.parent.name, args.seconds, i, len(chosen))
+    for i, (p, vdir, pr, nm) in enumerate(items, 1):
+        if i - 1 in sec_at:
+            t, ln = sec_at[i - 1]
+            chunks.append([card_frame(t, ln)] * int(3 * FPS))
+        video = next(vdir.joinpath(p.parent.name).glob(f"{p.stem}.*"))
+        frames, ok = clip_frames(video, p, pr, nm, p.parent.name, args.seconds, i, len(items))
         chunks.append(frames)
         results.append(ok)
-        print(f"{i}/{len(chosen)} {p.parent.name}/{p.stem}: {'correct' if ok else 'WRONG'}", flush=True)
+        print(f"{i}/{len(items)} {p.parent.name}/{p.stem}: {'correct' if ok else 'WRONG'}", flush=True)
     n_ok = sum(results)
-    all_ok = sum(names[int(pr.mean(0).argmax())] == p.parent.name for p, pr in preds.items())
-    scope = "교차검증 전체" if not args.test else "테스트 영상 전체"
     chunks.append([card_frame("정리",
-                              [f"이 데모에서 {len(results)}개 중 {n_ok}개 정답, {len(results) - n_ok}개 오답",
-                               f"{scope}: 영상 {len(preds)}개 중 {all_ok}개 정답 ({all_ok / len(preds):.1%})"])]
+                              [f"이 데모에서 {len(results)}개 중 {n_ok}개 정답, {len(results) - n_ok}개 오답"] + summary)]
                   * int(5 * FPS))
     out_path.parent.mkdir(parents=True, exist_ok=True)
     sec = write_video(chunks, out_path)

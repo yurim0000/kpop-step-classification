@@ -14,8 +14,8 @@ MediaPipe BlazePose 3D 관절 좌표로 K-pop 기본 스텝 5가지를 분류하
 | 클래스당 영상 5개 이상 | 충족 | 클래스당 원본 5~13개 (+ 같은 수의 좌우반전) |
 | MediaPipe 3D 좌표 입력 | 충족 | `pose_world_landmarks` (미터 단위, 골반 중심 원점) |
 | PyTorch 모델 | 충족 | MLP(기준), 1D CNN(최종) |
-| 학습에 안 쓴 영상으로 테스트 | **미완** | 지금 수치는 교차검증(학습에 안 쓴 검증 영상) 기준. 다른 사람이 춘 별도 테스트 영상이 필요 |
-| 데모 영상(1~3분), 틀린 예측 포함 | 1차 완료 | `scripts/p6_make_demo.py` → `data/output/demo.mp4` (1분 39초, 12개 장면 중 오답 2개). 테스트 영상이 생기면 `--test`로 다시 만든다 |
+| 학습에 안 쓴 영상으로 테스트 | 충족 | 스텝당 1개, 테스트 영상 5개: 영상 5/5 정답, 1초 조각 60/64(93.8%) (3.5절) |
+| 데모 영상(1~3분), 틀린 예측 포함 | 충족 | `p6_make_demo.py --test --seconds 11` → `data/output/demo_test.mp4` (1분 7초): 테스트 영상 5개 전체 + 교차검증에서 틀린 영상 2개(penguin_5, penguin_1, 둘 다 crab으로 예측) |
 
 ---
 
@@ -181,6 +181,24 @@ p6_make_demo.py                  데모 영상 (원본 + 골격 + 예측)
 - **골반 이동**은 정확도 차이가 흔들림보다 작고(78.3% vs 77.7%), fold 간 흔들림은 두 배다(±9.6 vs ±4.6). 그래서 분류 모델은 골반 고정을 쓰고, 점프 정보는 Assignment 02 후처리와 시각화에서 살린다(4.3절).
 - 실험 4(100↔130 BPM 일반화)는 BPM 구분을 없애면서 진행하지 않았다.
 
+### 3.5 테스트 영상 결과 (학습에 쓰지 않은 영상)
+
+- 영상: `data/test_videos/<step>/<step>_test1.mp4`, 스텝당 1개, 1080×1920, 30fps, 3.3~10.1초. 학습·검증 88개에 들어가지 않는다.
+- 관절: `p1_create_raw_keypoints.py --local --test` → `data/test_keypoints/` (포즈 검출 1067/1068 프레임).
+- 모델: 저장소의 `checkpoints/best_cnn.pth`(p3, 최종 설정). 영상 판정은 조각 확률의 평균.
+
+| 테스트 영상 | 길이 | 조각 수 | 조각 정확도 | 영상 판정 | 정답 확률(평균) |
+|---|---|---|---|---|---|
+| charleston_test1 | 10.1초 | 19 | 79% (틀린 4개: hiphop 3, penguin 1) | charleston (정답) | 0.72 |
+| crab_test1 | 6.6초 | 12 | 100% | crab (정답) | 0.96 |
+| hiphop_twostep_test1 | 5.5초 | 9 | 100% | hiphop_twostep (정답) | 0.94 |
+| penguin_test1 | 3.3초 | 5 | 100% | penguin (정답) | 0.98 |
+| runningman_reverse_test1 | 10.1초 | 19 | 100% | runningman_reverse (정답) | 0.98 |
+| **전체** | | **64** | **93.8%** | **5/5** | |
+
+- 교차검증(조각 77.7%, 영상 87.5%)보다 높지만, 스텝당 영상 1개라 표본이 작다. 영상 하나가 틀리면 영상 단위 정답률이 20%p 바뀐다.
+- 교차검증과 마찬가지로 charleston이 가장 약하다. 다만 테스트에서는 crab 쏠림이 없었다.
+
 ---
 
 ## 4. 분석과 시각화
@@ -254,6 +272,7 @@ python scripts/p2_create_dataset.py
 python scripts/p3_train_mlp.py
 python scripts/p4_predict.py data/raw_keypoints/penguin/penguin_2.npz
 python scripts/p5_run_experiments.py
+python scripts/p4_predict.py data/test_keypoints/charleston/charleston_test1.npz   # 테스트 영상 (npz 포함)
 ```
 
 - 고정한 시드: 분할 `SEED = 42`(p2), 학습 `torch.manual_seed(42)`(p3), fold 배정 `FOLD_SEED = 0`과 fold별 학습 시드 0~4(p5). 같은 데이터로 p5를 두 번 돌려 소수점까지 같은 결과를 확인했다.
@@ -294,9 +313,9 @@ python scripts/p5_run_experiments.py
 
 ## 7. 한계와 남은 작업
 
-1. **별도 테스트 세트 없음**: 지금 수치는 교차검증 기준이다. 다른 사람이 춘 영상을 스텝당 1개 이상 `data/test_videos/`에 넣고 p1 `--local --test` → p4로 평가해야 한다.
+1. **테스트 세트가 작다**: 스텝당 1개, 모두 5개다(3.5절). 사람·촬영 환경이 다른 영상을 스텝당 여러 개로 늘려야 결과를 믿을 수 있다.
 2. **데이터 불균형**: hiphop_twostep은 원본 5개(21초)뿐이고, crab은 13개(139초)다. crab으로 쏠리는 오답이 남아 있다. 다른 사람·출처의 영상을 고르게 늘리는 것이 근본 해결이다.
 3. **charleston이 가장 약하다**(17/24). crab과 1초 조각 안에서 비슷해 보이는 것으로 보인다.
 4. **빠진 프레임 처리**: 분류 입력에서는 포즈가 빠진 프레임을 보간 없이 이어 붙인다.
-5. **데모 영상**: `p6_make_demo.py`가 원본 영상 + 골격 + 1초 단위 예측 + 스텝별 확률 + 최종 판정을 한 화면에 그린다. 지금은 교차검증 영상(각 영상을 학습하지 않은 fold 모델의 예측)으로 만들었고, 별도 테스트 영상이 생기면 `--test`로 다시 만든다.
+5. **데모 영상**: `p6_make_demo.py`가 원본 영상 + 골격 + 1초 단위 예측 + 스텝별 확률 + 최종 판정을 한 화면에 그린다. 제출용은 `--test`로 만든 `demo_test.mp4`다(테스트 영상 5개 + 교차검증 오답 2개). 테스트 영상은 영상 판정이 모두 맞아서, 틀린 장면은 charleston_test1의 조각 오답과 교차검증 오답 영상으로 보여 준다.
 6. LSTM은 시도하지 않았다(1D CNN으로 대체).
