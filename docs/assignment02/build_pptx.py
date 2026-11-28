@@ -184,13 +184,14 @@ code_ref(s, 6.95, "①  scripts/p1_2_post_processing.py      ②~④  scripts/p1
 s = content[3]
 set_text(shape(s, "TextBox 6"), "4. 결과 및 분석")
 remove(s, "TextBox 33", "TextBox 3")
-rows = [("지표 (44개 영상 중앙값)", "Raw", "① 높이 보정", "① + ④", "②+③+④"),
+rows = [("데이터 품질 (44개 영상 중앙값)", "Raw", "① 높이 보정", "① + ④", "②+③+④"),
         ("양발이 모두 뜬 높이, p95", "0.134", "0.000", "0.003", "0.127"),
         ("2D 점프 크기와의 상관", "0.27", "-", "0.26", "0.59"),
         ("발 드는 높이, p95", "0.280", "0.229", "0.221", "0.291"),
         ("하체 떨림", "0.0179", "0.0186", "0.0057", "0.0060"),
-        ("발목 jerk RMS", "1933", "2017", "364", "374")]
-tbl = s.shapes.add_table(len(rows), 5, Inches(0.5), Inches(1.45), Inches(7.0), Inches(2.1))
+        ("발목 jerk RMS", "1933", "2017", "364", "374"),
+        ("분류 정답률 (5-fold, 88개)", "77.7%", "78.0%", "80.4%", "81.5%")]
+tbl = s.shapes.add_table(len(rows), 5, Inches(0.5), Inches(1.45), Inches(7.0), Inches(2.4))
 tbl.name = "Metrics table"
 t = tbl.table
 for j, w in enumerate([2.55, 0.9, 1.25, 1.05, 1.25]):
@@ -204,10 +205,10 @@ for i, row in enumerate(rows):
         p._p.get_or_add_pPr().set("latinLnBrk", "0"); p._p.get_or_add_pPr().set("eaLnBrk", "0")
         p.alignment = PP_ALIGN.LEFT if j == 0 else PP_ALIGN.RIGHT
         r = p.add_run(); r.text = v
-        r.font.size = Pt(12); r.font.bold = (i == 0 or j == 4)
+        r.font.size = Pt(12); r.font.bold = (i == 0 or j == 4 or i == len(rows) - 1)
         r.font.color.rgb = WHITE if i == 0 else DARK
         r._r.get_or_add_rPr().set("lang", "ko-KR")
-text(s, 0.5, 3.72, 7.0, 0.3, [[("단위: 다리 길이 (jerk: 다리 길이 / s³). 상관: 영상 44개에 걸친 피어슨 상관", {"color": MUTED, "size": 10})]], name="Table note")
+text(s, 0.5, 3.92, 7.3, 0.3, [[("단위: 다리 길이 (jerk: /s³). 상관: 피어슨. 정답률: 같은 1D CNN, 5-fold 영상별 조각 정확도 (±4~6%p)", {"color": MUTED, "size": 9})]], name="Table note")
 
 cd = CategoryChartData()
 cd.categories = ["양발이 뜬 높이", "떨림", "발목 jerk"]
@@ -254,8 +255,8 @@ findings = [
 ]
 for i, (head, col, items) in enumerate(findings):
     x = 0.5 + i * 4.2
-    card(s, x, 4.2, 3.95, 2.55, f"Findings card {i + 1}")
-    text(s, x + 0.2, 4.3, 3.55, 2.4, [[(head, {"bold": True, "color": col, "size": 16})]] +
+    card(s, x, 4.32, 3.95, 2.48, f"Findings card {i + 1}")
+    text(s, x + 0.2, 4.4, 3.55, 2.35, [[(head, {"bold": True, "color": col, "size": 16})]] +
          [[(h, {"bold": True, "color": DARK, "size": 13}), (b, {"size": 13})] for h, b in items],
          name=f"Findings {i + 1}")
 code_ref(s, 6.95, "scripts/p1_3_analyze_postprocessing.py  ->  data/output/all_metrics.csv")
