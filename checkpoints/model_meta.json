@@ -1,0 +1,8 @@
+{
+  "model_type": "cnn",
+  "checkpoint": "best_cnn.pth",
+  "seq_shape": [
+    30,
+    60
+  ]
+}

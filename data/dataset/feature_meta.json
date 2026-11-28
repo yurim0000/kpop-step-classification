@@ -1,0 +1,23 @@
+{
+  "feature_set": "lower",
+  "normalize": "video",
+  "velocity": true,
+  "root_motion": false,
+  "joints": [
+    23,
+    24,
+    25,
+    26,
+    27,
+    28,
+    29,
+    30,
+    31,
+    32
+  ],
+  "frame_dim": 60,
+  "seq_length": 30,
+  "stride": 15,
+  "fps": 30,
+  "max_windows_per_video": 20
+}
