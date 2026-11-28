@@ -21,7 +21,9 @@ MediaPipe BlazePose 3D 관절 좌표(하체 10개 관절)로 K-pop 기본 스텝
 | 1D CNN + 속도 | 76.2% | 81.8% |
 | **1D CNN + 속도 + 클래스 균형 (최종)** | **77.7%** | **87.5%** |
 
-테스트 영상(학습에 쓰지 않은 영상, 스텝당 1개, 모두 5개): **영상 5/5 정답, 1초 조각 60/64 (93.8%)**
+테스트 영상(학습 영상에 없는 다른 사람이 춘 영상, 스텝당 1개, 모두 5개): **영상 5/5 정답, 1초 조각 60/64 (93.8%)**
+
+데모 영상 (1분 7초, 테스트 영상 5개 + 교차검증 오답 2개): [docs/demo_test.mp4](docs/demo_test.mp4)
 
 자세한 설계, 실험, 분석은 [docs/REPORT.md](docs/REPORT.md)에 있습니다.
 Assignment 02(3D 모션 데이터 후처리) PPT는 [docs/Assignment02_3D_motiondata.pptx](docs/Assignment02_3D_motiondata.pptx)입니다.
@@ -116,6 +118,7 @@ data/excluded/      발 가시성이 나빠 제외한 영상의 번호 대응표
 data/dataset/       feature_meta.json, labels.json (나머지는 p2가 생성)
 checkpoints/        best_cnn.pth (최종), best_mlp.pth (기준), model_meta.json
 docs/REPORT.md      보고서
+docs/demo_test.mp4  데모 영상 (테스트 영상 + 오답 예시)
 docs/figures/       실험 표, 그래프, 혼동행렬
 docs/Assignment02_3D_motiondata.pptx  Assignment 02 PPT (4장)
 docs/assignment02/  Assignment 02 그림·실험 스크립트
