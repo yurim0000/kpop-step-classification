@@ -12,3 +12,6 @@ python docs/assignment02/build_pptx.py Assignment_3D_motiondata.pptx <figure_dir
 ```
 
 The template `Assignment_3D_motiondata.pptx` is the course file and is not stored here.
+
+The submitted deck was then edited by hand (wording, layout in Google Slides), so re-running
+`build_pptx.py` reproduces the figures and numbers but not those manual edits.
