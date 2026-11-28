@@ -32,7 +32,7 @@ BONES = [(11, 12), (11, 23), (12, 24), (23, 24), (11, 13), (13, 15), (12, 14), (
 LOWER = set(range(23, 33))
 
 # ---------------------------------------------------------------- 1. acquisition
-FIG1_CLIP, FIG1_FRAME = "charleston/charleston_7", 60       # example frame shown on slide 1
+FIG1_CLIP, FIG1_FRAME = "charleston/charleston_9", 268      # example frame shown on slide 1
 d1 = a.load_raw(ROOT / "data" / "raw_keypoints" / f"{FIG1_CLIP}.npz")
 cap = cv2.VideoCapture(str(ROOT / "data" / "raw_videos" / f"{FIG1_CLIP}.mp4"))
 cap.set(cv2.CAP_PROP_POS_FRAMES, int(d1["frames"][FIG1_FRAME]))

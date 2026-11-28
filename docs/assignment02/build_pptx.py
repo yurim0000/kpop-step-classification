@@ -190,7 +190,7 @@ rows = [("지표 (44개 영상 중앙값)", "Raw", "① 높이 보정", "① + �
         ("발 드는 높이, p95", "0.280", "0.229", "0.221", "0.291"),
         ("하체 떨림", "0.0179", "0.0186", "0.0057", "0.0060"),
         ("발목 jerk RMS", "1933", "2017", "364", "374")]
-tbl = s.shapes.add_table(len(rows), 5, Inches(0.5), Inches(1.5), Inches(7.0), Inches(2.6))
+tbl = s.shapes.add_table(len(rows), 5, Inches(0.5), Inches(1.45), Inches(7.0), Inches(2.1))
 tbl.name = "Metrics table"
 t = tbl.table
 for j, w in enumerate([2.55, 0.9, 1.25, 1.05, 1.25]):
@@ -207,14 +207,14 @@ for i, row in enumerate(rows):
         r.font.size = Pt(12); r.font.bold = (i == 0 or j == 4)
         r.font.color.rgb = WHITE if i == 0 else DARK
         r._r.get_or_add_rPr().set("lang", "ko-KR")
-text(s, 0.5, 4.2, 7.0, 0.3, [[("단위: 다리 길이 (jerk: 다리 길이 / s³). 상관: 영상 44개에 걸친 피어슨 상관", {"color": MUTED, "size": 10})]], name="Table note")
+text(s, 0.5, 3.72, 7.0, 0.3, [[("단위: 다리 길이 (jerk: 다리 길이 / s³). 상관: 영상 44개에 걸친 피어슨 상관", {"color": MUTED, "size": 10})]], name="Table note")
 
 cd = CategoryChartData()
 cd.categories = ["양발이 뜬 높이", "떨림", "발목 jerk"]
 cd.add_series("① 높이 보정", (0, 104.2, 104.4))
 cd.add_series("① + ④", (2.1, 31.8, 18.9))
 cd.add_series("②+③+④", (94.7, 33.3, 19.3))
-gf = s.shapes.add_chart(XL_CHART_TYPE.COLUMN_CLUSTERED, Inches(7.75), Inches(1.45), Inches(5.1), Inches(3.05), cd)
+gf = s.shapes.add_chart(XL_CHART_TYPE.COLUMN_CLUSTERED, Inches(7.75), Inches(1.4), Inches(5.1), Inches(2.7), cd)
 gf.name = "Chart: percent of raw"
 ch = gf.chart
 ch.has_title = True
@@ -241,14 +241,37 @@ dl.position = XL_LABEL_POSITION.OUTSIDE_END
 dl.font.size = Pt(10); dl.font.color.rgb = DARK
 
 findings = [
-    ("① 높이 보정의 한계: ", "매 프레임 더 낮은 발을 y = 0에 붙여 점프가 지워지고('양발이 뜬 높이' 0.134 → 0), 흔들리는 발끝을 바닥으로 삼아 떨림이 오히려 4% 늘어난다."),
-    ("②~④로 해결: ", "바닥을 영상 전체에서 한 번만 정하고 2D의 몸 위치를 더해 점프를 살렸다(0.127, 2D 점프와의 상관 0.27 → 0.59). 떨림 −67%, jerk −81%, 발 드는 높이는 유지."),
-    ("남은 한계: ", "발 좌표 신뢰도가 낮은 관절·프레임 3,435개 중 짧은 구간 759개(22%)만 ②로 채웠다. 긴 구간은 검출된 좌표를 그대로 쓴다. ③은 고정 카메라와 일정한 촬영 거리를 가정한다."),
+    ("① 높이 보정의 한계", ORANGE, [
+        ("점프가 사라진다: ", "두 발이 다 떠 있어도 더 낮은 발을 억지로 바닥에 붙여, 두 발이 함께 뜬 높이가 0.134 → 0"),
+        ("떨림이 늘어난다: ", "떨리는 발끝을 바닥 기준으로 써서 몸 전체가 같이 떨린다 (+4%)")]),
+    ("②~④로 해결", BLUE, [
+        ("점프가 돌아왔다: ", "바닥을 영상 전체에서 한 번만 정해 0 → 0.127 (원래 0.134)"),
+        ("진짜 점프와 닮았다: ", "영상 속 점프 크기 순서와의 일치도 0.27 → 0.59 (1이면 완전 일치)"),
+        ("떨림 ⅓, 덜컥거림(jerk) ⅕: ", "발 드는 높이는 그대로")]),
+    ("남은 한계", MUTED, [
+        ("오래 흐릿한 발: ", "흐릿하게 잡힌 발 3,435개 중 0.3초 이하인 759개(22%)만 이어 채움. 나머지는 찍힌 위치를 그대로 씀"),
+        ("③의 조건: ", "카메라가 고정되고, 사람이 카메라와 비슷한 거리를 지켜야 정확")]),
 ]
-card(s, 0.5, 4.65, 12.35, 2.05, "Findings card")
-text(s, 0.75, 4.78, 11.9, 1.85, [[(h, {"bold": True, "color": BLUE, "size": 13}), (b, {"size": 13})] for h, b in findings],
-     name="Findings")
-code_ref(s, 6.85, "scripts/p1_3_analyze_postprocessing.py  ->  data/output/all_metrics.csv")
+for i, (head, col, items) in enumerate(findings):
+    x = 0.5 + i * 4.2
+    card(s, x, 4.2, 3.95, 2.55, f"Findings card {i + 1}")
+    text(s, x + 0.2, 4.3, 3.55, 2.4, [[(head, {"bold": True, "color": col, "size": 16})]] +
+         [[(h, {"bold": True, "color": DARK, "size": 13}), (b, {"size": 13})] for h, b in items],
+         name=f"Findings {i + 1}")
+code_ref(s, 6.95, "scripts/p1_3_analyze_postprocessing.py  ->  data/output/all_metrics.csv")
+s.notes_slide.notes_text_frame.text = (
+    "① 높이 보정의 한계\n"
+    "- ①은 매 순간 '두 발 중 더 낮은 발이 바닥에 닿아 있다'고 정한다. 점프해서 두 발이 다 떠 있어도 "
+    "낮은 발을 억지로 바닥에 붙이므로, 두 발이 함께 떠 있는 높이가 0.134에서 0이 된다. 점프가 없던 일이 된다.\n"
+    "- 발끝 좌표는 원래 떨린다. 떨리는 자로 키를 재면 키도 떨리듯, 떨리는 발끝을 바닥으로 쓰니 몸 전체가 같이 떨린다(+4%).\n\n"
+    "②~④로 해결\n"
+    "- 바닥을 매 순간이 아니라 영상 전체에서 딱 한 번 정하니, 점프하면 두 발이 바닥에서 떨어질 수 있다. 0 → 0.127로, 원래 값 0.134와 거의 같다.\n"
+    "- 많이 뛰는 춤과 적게 뛰는 춤의 순서가 실제 영상과 얼마나 같은지를 0~1로 잰 값(상관)이 0.27에서 0.59로 올랐다.\n"
+    "- 떨림은 3분의 1(−67%), 갑자기 덜컥 튀는 정도(jerk)는 5분의 1(−81%)로 줄었고, 발 드는 높이(진짜 동작)는 깎이지 않았다.\n\n"
+    "남은 한계\n"
+    "- '흐릿하게 잡힌 발 3,435개'는 발 관절 하나가 한 순간 흐릿하게 잡힌 경우를 모두 센 것. 0.3초 이하로 잠깐 흐릿했던 759개(22%)만 "
+    "앞뒤를 이어 채웠다. 나머지는 너무 길어 이을 수 없어 찍힌 위치를 쓰지만, 대부분 위치는 대체로 맞고 점수만 낮은 경우다.\n"
+    "- ③은 영상 속 움직임을 실제 거리(m)로 바꾸므로, 카메라가 움직이지 않고 사람이 비슷한 거리를 유지해야 정확하다.")
 
 prs.save(str(OUT))
 print("saved", OUT)
