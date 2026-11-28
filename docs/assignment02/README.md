@@ -1,17 +1,17 @@
-# Assignment 02 PPT
+# Assignment 02: 3D Motion Data Post-Processing
 
-`../Assignment02_3D_motiondata.pptx` (4 slides) is built from the course template with these two scripts.
+- PPT (4 slides): [`../Assignment02_3D_motiondata.pptx`](../Assignment02_3D_motiondata.pptx)
+- Post-processing code: `scripts/p1_2_post_processing.py` (provided, step 1) and
+  `scripts/p1_3_analyze_postprocessing.py` (comparison metrics + improved post-processing, steps 2-4)
+
+Scripts in this folder (ai_ml_final env, run from the repository root):
 
 ```bash
-# 1. metrics + per-file diagnostics (ai_ml_final env, from final_project/)
+# metrics and per-file diagnostics
 python scripts/p1_3_analyze_postprocessing.py --no-plot > p13_log.txt
-# 2. figures (ai_ml_final env, from final_project/)
+# figures used on slides 1-3
 python docs/assignment02/make_figures.py <figure_dir> p13_log.txt
-# 3. slides (needs python-pptx: pip install python-pptx)
-python docs/assignment02/build_pptx.py Assignment_3D_motiondata.pptx <figure_dir> docs/Assignment02_3D_motiondata.pptx
+# classification accuracy for each post-processed version (slide 4 table, last row)
+python docs/assignment02/postprocessing_accuracy.py prepare
+python docs/assignment02/postprocessing_accuracy.py train
 ```
-
-The template `Assignment_3D_motiondata.pptx` is the course file and is not stored here.
-
-The submitted deck was then edited by hand (wording, layout in Google Slides), so re-running
-`build_pptx.py` reproduces the figures and numbers but not those manual edits.
