@@ -6,7 +6,5 @@ pillow==12.3.0
 matplotlib==3.10.9
 mediapipe==0.10.21
 opencv-python==4.11.0.86
-pytubefix==10.2.1
-tqdm==4.67.1
 viser==1.1.1
 torch==2.14.1

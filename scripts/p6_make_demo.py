@@ -9,7 +9,7 @@ Two modes
            train on it (same setup as the final model of p5_run_experiments.py)
            clips: per step the best-predicted source videos, plus wrongly predicted ones
   --test   held-out test videos (data/test_videos/<step>/*.mp4, keypoints from
-           `p1_create_raw_keypoints.py --local --test`), predicted by the model trained by p3.
+           `p1_create_raw_keypoints.py --test`), predicted by the model trained by p3.
            Only unseen videos are shown; the moments the model gets wrong are replayed at half speed
 
 Run from final_project/ :
@@ -59,11 +59,11 @@ def cv_predictions():
     """{npz path: (probs per window (N,5), class names)} from the 5-fold models (each video once)."""
     import p5_run_experiments as p5
     cfg = next(c for c in p5.CONFIGS if c[0] == p5.FINAL)
-    _, _, model_type, joints, norm, vel, L, bal, pel = cfg
+    _, _, model_type, joints, norm, vel, L, bal, pel, rot, members = cfg
     out = {}
     for fold in range(p5.N_FOLDS):
         data = p5.build(fold, joints, norm, vel, L, bal, pel)
-        prob = p5.train(model_type, data, fold, bal)
+        prob = p5.train(model_type, data, fold, bal, rot, members)
         vids = data["val"][2]
         for d in p5.class_dirs:
             for p in p5.raw[d.name]:
@@ -82,7 +82,8 @@ def test_predictions():
     meta = json.loads((ROOT / "data" / "dataset" / "feature_meta.json").read_text(encoding="utf-8"))
     labels = json.loads((ROOT / "data" / "dataset" / "labels.json").read_text(encoding="utf-8"))
     mm = json.loads((ROOT / "checkpoints" / "model_meta.json").read_text(encoding="utf-8"))
-    model = build_model(mm["model_type"], (meta["seq_length"], meta["frame_dim"]), len(labels))
+    model = build_model(mm["model_type"], (meta["seq_length"], meta["frame_dim"]), len(labels),
+                        mm.get("members", 1))
     model.load_state_dict(torch.load(ROOT / "checkpoints" / mm["checkpoint"], map_location="cpu", weights_only=True))
     model.eval()
     out = {}
@@ -265,7 +266,7 @@ def main():
         preds, names = test_predictions()
         if not preds:
             sys.exit("no test keypoints: put videos in data/test_videos/<step>/ and run "
-                     "p1_create_raw_keypoints.py --local --test")
+                     "p1_create_raw_keypoints.py --test")
         items += [(p, test_dir, preds[p], names) for p in sorted(preds)]
         n_ok = sum(video_ok(pr, p, names) for p, pr in preds.items())
         n_win = sum(len(pr) for pr in preds.values())

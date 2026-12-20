@@ -6,7 +6,6 @@ import json
 import numpy as np
 import pandas as pd
 import torch
-import os
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -25,7 +24,7 @@ LABEL_PATH = ROOT / "data" / "dataset" / "labels.json"
 META_PATH = ROOT / "data" / "dataset" / "feature_meta.json"  # written by p2_create_dataset.py
 
 # Keypoint file to test: give it on the command line, e.g.
-#   python scripts/p4_predict.py data/raw_keypoints/wave/wave_140_t03.npz
+#   python scripts/p4_predict.py data/test_keypoints/crab/crab_test1.npz
 INPUT_PATH = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "data" / "test_keypoints" / "test.npz"
 
 SEQ_LENGTH = 30
@@ -126,12 +125,13 @@ def main():
         model_meta["model_type"],
         (meta["seq_length"], meta["frame_dim"]),
         len(labels),
+        model_meta.get("members", 1),
     ).to(device)
     model.load_state_dict(
         torch.load(ROOT / "checkpoints" / model_meta["checkpoint"],
                    map_location=device, weights_only=True)
     )
-    print(f"Model: {model_meta['model_type']}")
+    print(f"Model: {model_meta['model_type']} x {model_meta.get('members', 1)}")
     model.eval()
 
     # Load and prepare input

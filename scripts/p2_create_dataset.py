@@ -137,9 +137,7 @@ def build_dataset():
 
     for class_dir in class_dirs:
         label = labels[class_dir.name]
-        # paths = sorted(class_dir.glob("*.npy"))
-        paths = sorted(list(class_dir.glob("*.npz")) +
-    list(class_dir.glob("*.npy")))
+        paths = sorted(list(class_dir.glob("*.npz")) + list(class_dir.glob("*.npy")))
 
         # drop videos in which no pose was detected at all (empty npz)
         empty = [p for p in paths
@@ -161,15 +159,8 @@ def build_dataset():
             for path in selected_paths:
                 motion = load_raw_keypoints(path)
                 motion = resample_fps(motion, video_fps(path))  # same time scale for every video
-                
-                # TODO (Optional):
-                # 1. Design custom input features from motion data
-                #    (e.g., joint angles, distances, or velocities).
-                #
-                # 2. Generate labels directly from motion data
-                #    instead of using folder names.
 
-                # 1. -> joint selection + pelvis-centered coordinates (features.py)
+                # joint selection + pelvis-centered coordinates (features.py)
                 motion = make_features(motion, FEATURE_SET, root=load_root(path, motion))
 
                 sequences = create_sequences(motion)

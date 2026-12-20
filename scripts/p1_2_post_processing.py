@@ -1,8 +1,10 @@
 import os
+import sys
+from glob import glob
+
 import numpy as np
 import pandas as pd
-from glob import glob
-import os, sys
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 if ROOT not in sys.path:
@@ -134,11 +136,7 @@ def main():
         np.save(target_out_path, target_seq)
         print(f"Saved target → {target_out_path}")
 
-        OUTPUT_PATH = (
-                os.path.join(OUT_DIR,
-                f"{base}_target.csv")
-            )
-        export_unity_csv(target_seq,OUTPUT_PATH)
+        export_unity_csv(target_seq, os.path.join(OUT_DIR, f"{base}_target.csv"))
 
     print("\nDone processing all keypoint files.")
 

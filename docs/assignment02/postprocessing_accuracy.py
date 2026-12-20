@@ -1,5 +1,5 @@
 """
-Classification accuracy of the final model when it is trained on each post-processed version of the
+Classification accuracy of the 1D CNN (+velocity +balance) when it is trained on each post-processed version of the
 3D data (raw / step 1 / steps 1+4 / steps 2+3+4), same 5-fold cross-validation as p5_run_experiments.py.
 
 Two stages in separate processes (scipy and torch load different OpenMP runtimes on Windows and
@@ -41,8 +41,8 @@ def prepare():
 def train():
     import pandas as pd
     import p5_run_experiments as p5
-    cfg = next(c for c in p5.CONFIGS if c[0] == p5.FINAL)
-    _, _, model_type, joints, norm, vel, L, bal, pel = cfg
+    cfg = next(c for c in p5.CONFIGS if c[0] == "CNN | +velocity +balance")
+    _, _, model_type, joints, norm, vel, L, bal, pel, rot, members = cfg
     paths = {k: list(v) for k, v in p5.raw.items()}
     for name in VARIANTS:
         field = name.replace(" ", "_").replace("+", "p")
@@ -50,7 +50,7 @@ def train():
         pvs, fold_acc = [], []
         for fold in range(p5.N_FOLDS):
             data = p5.build(fold, joints, norm, vel, L, bal, pel)
-            prob = p5.train(model_type, data, fold, bal)
+            prob = p5.train(model_type, data, fold, bal, rot, members)
             pv = p5.per_video_rows(data["val"][1].numpy(), prob, data["val"][2], fold)
             pvs.append(pv)
             fold_acc.append(pv.window_acc.mean())

@@ -15,7 +15,7 @@ MediaPipe BlazePose 3D 관절 좌표로 K-pop 기본 스텝 5가지를 분류하
 | MediaPipe 3D 좌표 입력 | 충족 | `pose_world_landmarks` (미터 단위, 골반 중심 원점) |
 | PyTorch 모델 | 충족 | MLP(기준), 1D CNN(최종) |
 | 학습에 안 쓴 영상으로 테스트 | 충족 | 학습 영상에 없는 다른 사람이 춘 영상, 스텝당 1개, 모두 5개: 영상 5/5 정답, 1초 조각 60/64(93.8%) (3.5절) |
-| 데모 영상(1~3분), 틀린 예측 포함 | 충족 | `p6_make_demo.py --test --seconds 11` → `data/output/demo_test.mp4` (1분 4초, 저장소에는 없고 E-class로 제출): 테스트 영상 5개 전체 + charleston_test1에서 예측이 틀린 순간 0.5배속 다시 보기 |
+| 데모 영상(1~3분), 틀린 예측 포함 | 충족 | `p6_make_demo.py --test --seconds 11` → `data/output/demo_test.mp4` (1분 2초, 저장소에는 없고 E-class로 제출): 테스트 영상 5개 전체 + charleston_test1에서 예측이 틀린 순간 0.5배속 다시 보기 |
 
 ---
 
@@ -42,7 +42,20 @@ MediaPipe BlazePose 3D 관절 좌표로 K-pop 기본 스텝 5가지를 분류하
 
 1. **K-pop 기본 스텝 조사**: K-pop 안무에 자주 나오고, 하체 움직임만으로 서로 구분되는 기본 스텝 5가지를 골랐다(1.1절).
 2. **직접 촬영**: 각 스텝을 연습한 뒤 **속도와 촬영 각도를 바꿔 가며** 여러 번 촬영했다. 한 사람, 한 각도만 있으면 모델이 "그 사람의 그 각도"를 외울 수 있기 때문이다. 최종 원본 중 **18개**.
-3. **YouTube 영상 추가**: 다른 사람의 동작도 들어가도록 스텝 튜토리얼·연습 영상을 더 모았다. 최종 원본 중 **26개**. [채우기: 출처 / URL 목록]
+3. **YouTube 영상 추가**: 다른 사람의 동작도 들어가도록 스텝 튜토리얼·연습 영상을 더 모았다. 최종 원본 중 **26개**. 출처(YouTube 영상 13편):
+   - 춤선생SIMBA: https://youtu.be/CMcV8_z1TIk
+   - 안무가 이여민: https://youtu.be/HKgEo13nUT8
+   - DANCEJOA: https://youtu.be/8MGbHuO9CTw
+   - 순수댄스컴퍼니: https://youtu.be/ZIHn-1-yfsc
+   - ChoCo ent: https://youtu.be/TZA5ajIjxFk
+   - DANCEJOA: https://youtu.be/uZXxJUTAbps
+   - 넵튠 NEPTUNE Dance Studio: https://youtu.be/1sQv3YWSGoc
+   - GROOVEMENT 그루브먼트: https://youtu.be/h-Om_Lzc4-Y
+   - Lucas Kustin: https://youtu.be/2o9bCS0AftY
+   - PIVOT410: https://youtu.be/dPXfDzQY2-8
+   - 더기 Dougie: https://youtu.be/fuXOz1ndH0E
+   - MOVE Dance Studio: https://youtu.be/-XLRnJWsl9I
+   - Hanoi Dance Unity: https://youtu.be/jg4ZD4xYFz8
 4. **잘라서 클립 만들기**: 한 영상에 여러 스텝이나 설명 장면이 섞여 있어, 한 스텝만 반복하는 구간을 하나하나 잘라 **원본 클립 57개**를 만들었다. 컷 편집이 들어간 영상은 컷 기준으로 나눠 별도 클립으로 저장했다(컷을 걸친 1초 조각은 동작이 섞이고 관절이 순간이동하기 때문).
    - 1차 40개: 스텝당 8개, 2.7~7.7초
    - 2차 17개: 7.7~48.6초 (1차 클립이 짧아 데이터가 부족해서 추가)
@@ -111,7 +124,12 @@ p6_make_demo.py                  데모 영상 (원본 + 골격 + 예측)
 - **원본과 반전본은 항상 같은 쪽에** 넣는다. 반전본은 사실상 같은 영상이라, 섞이면 검증 정확도가 부풀려진다.
 - 실험(p5)은 **5-fold 교차검증**: 스텝마다 원본 묶음(원본+반전)을 5개 fold에 나눠 돌아가며 검증에 쓴다. 모든 영상이 정확히 한 번 시험을 본다.
 
-### 2.4 클래스 불균형 대응
+### 2.4 회전 학습 (데이터 증강)
+
+- 학습할 때만, 배치마다 각 1초 조각을 수직(y)축으로 **±60° 안에서 무작위로 돌린다**(`rotate_yaw`, p3). 같은 동작을 다른 방향에서 찍은 것처럼 보이게 해서 옆모습에 강해지게 한다. 높이와 관절 사이 거리는 바뀌지 않는다.
+- 회전 폭은 교차검증으로 골랐다(3.4절). 360°로 돌리면 "앞으로 차기"(charleston)와 "옆으로 딛기"(hiphop_twostep)의 구분이 지워진다.
+
+### 2.5 클래스 불균형 대응
 
 | 방법 | 설정 | 내용 |
 |---|---|---|
@@ -127,7 +145,8 @@ p6_make_demo.py                  데모 영상 (원본 + 골격 + 예측)
 | 모델 | 구조 | 파라미터 |
 |---|---|---|
 | MLP (기준, 제공 코드) | Flatten -> 128 -> 64 -> 5 | 입력 (30x60) 기준 약 24만 |
-| 1D CNN (최종) | Conv1d(60->64, k5) + BN + ReLU -> Conv1d(64->64, k5) + BN + ReLU -> 시간축 평균 -> Dropout 0.3 -> 5 | 약 4만 |
+| 1D CNN | Conv1d(60->64, k5) + BN + ReLU -> Conv1d(64->64, k5) + BN + ReLU -> 시간축 평균 -> Dropout 0.3 -> 5 | 40,389 |
+| **최종** | 회전 학습한 1D CNN 5개(시드 42~46)의 확률 평균 | 201,945 |
 
 공통 설정: Adam, 학습률 0.001, 배치 16, 30 epoch, CrossEntropy.
 1D CNN은 시간축을 따라 같은 필터를 미끄러뜨린다. 그래서 같은 발동작이 조각 안 어느 위치에 나와도 똑같이 잡아낸다.
@@ -140,6 +159,7 @@ p6_make_demo.py                  데모 영상 (원본 + 골격 + 예측)
   - **영상 단위 정답률**: 영상의 조각 확률을 평균해 판정(p4와 같은 방식)
   - **클래스 균형 정확도**: 스텝별로 평균한 뒤 다시 평균
 - 이렇게 바꾸기 전(무작위 분할 3번, 조각 단위 채점)에는 최종 모델 점수가 분할에 따라 ±13.6%p 흔들렸다. 긴 영상 하나가 검증 조각의 49%를 차지해, 그 영상을 맞히느냐에 점수가 좌우됐기 때문이다. 바꾼 뒤 흔들림은 ±4.6%p다.
+- **새 분할에서 재확인**: 한 번 나눈 점수에도 운이 섞인다(같은 모델도 시드만 바꾸면 영상 단위 83.0~87.5%). 그래서 마지막 비교는 모델을 고를 때 쓰지 않은 분할 5가지 x 시드 5개로 다시 했다(`--repeat`).
 
 ### 3.3 결과 (`p5_run_experiments.py`, 영상 88개, 5-fold)
 
@@ -153,16 +173,29 @@ p6_make_demo.py                  데모 영상 (원본 + 골격 + 예측)
 | 특징 | MLP + 속도 | 56.4% (±13.5) | 61.4% | 51.7% |
 | 실험 1: 모델 | 1D CNN, 위치만 | 63.9% (±7.1) | 69.3% | 61.5% |
 | 실험 1: 모델 | 1D CNN + 속도 | 76.2% (±3.8) | 81.8% | 75.9% |
-| **불균형 대응 (최종)** | **1D CNN + 속도 + 클래스 가중치 + 조각 상한** | **77.7% (±4.6)** | **87.5%** | **77.2%** |
-| 골반 이동 | 최종 + 골반 이동 | 78.3% (±9.6) | 83.0% | 80.5% |
+| 불균형 대응 | 1D CNN + 속도 + 클래스 가중치 + 조각 상한 | 77.7% (±4.6) | 87.5% | 77.2% |
+| 골반 이동 | 불균형 대응 + 골반 이동 | 78.3% (±9.6) | 83.0% | 80.5% |
+| 회전 학습 | 불균형 대응 + ±60° 무작위 회전 | 84.1% (±6.7) | 89.8% | 86.3% |
+| **5개 평균 (최종)** | **회전 학습 모델 5개의 확률 평균** | **86.2% (±6.2)** | **90.9%** | **87.6%** |
 
 찍기 수준은 20%(5클래스)다.
 
 ![experiments](figures/experiments.png)
 
+새 분할 5가지 평균 (`--repeat`, `docs/figures/repeated_cv.csv`). 옆모습 = 골반 방향이 ±60~120°인 영상 20개
+
+| 모델 | 조각 정확도 | 영상 정답률 | 옆모습 영상 정답률 | 그 외 영상 정답률 |
+|---|---|---|---|---|
+| 불균형 대응 | 78.4% | 85.5% | 56.2% | 94.1% |
+| 불균형 대응, 5개 평균 | 81.3% | 88.0% | 57.0% | 97.1% |
+| 회전 학습 | 82.6% | 89.9% | 71.6% | 95.3% |
+| **회전 학습, 5개 평균 (최종)** | **85.6%** | **91.8%** | **75.0%** | **96.8%** |
+
+최종 모델은 5가지 분할 모두에서 불균형 대응 모델보다 높았다(+3.2~+7.9%p).
+
 추가 실험: 데이터 균형 (crab 원본 13개 → 발 품질이 나쁜 5개 제외 8개, 영상 78개)
 
-| 최종 모델 | crab 13개 (88개) | crab 8개 (78개) |
+| 불균형 대응 모델 | crab 13개 (88개) | crab 8개 (78개) |
 |---|---|---|
 | 영상별 조각 정확도 | 77.7% (±4.6) | 84.0% (±6.4) |
 | 영상 단위 정답률 | 87.5% | 93.6% |
@@ -179,25 +212,34 @@ p6_make_demo.py                  데모 영상 (원본 + 골격 + 예측)
 - **속도 특징**은 MLP(+10.8%p)와 CNN(+12.3%p) 모두에서 효과가 크다. 스텝은 발의 위치보다 움직이는 방식으로 구분된다.
 - **불균형 대응**은 평균을 조금 올리고(76.2% → 77.7%) 영상 단위 정답률을 크게 올린다(81.8% → 87.5%).
 - **골반 이동**은 정확도 차이가 흔들림보다 작고(78.3% vs 77.7%), fold 간 흔들림은 두 배다(±9.6 vs ±4.6). 그래서 분류 모델은 골반 고정을 쓰고, 점프 정보는 Assignment 02 후처리와 시각화에서 살린다(4.3절).
+- **회전 학습**은 옆모습을 맞히게 한다. 새 분할에서 옆모습 영상 정답률이 56.2% → 71.6%로 올랐고, 그 외 영상은 94.1% → 95.3%로 비슷하다. 실험 3에서 좌표를 정렬하는 것만으로는 효과가 없었지만, 여러 방향을 보여 주며 학습하는 것은 효과가 있었다.
+- **회전 폭은 왜 ±60°인가**: 분할 3가지 x 시드 5개, 5개 평균의 영상 정답률은 회전 없음 85.2%, ±15° 85.2%, ±30° 86.0%, ±45° 87.9%, **±60° 90.5%**, ±90° 89.8%, 360° 92.0%였다.
+  - 처음에는 교차검증이 가장 높은 360°를 골랐다. 그런데 테스트의 정면 charleston을 조각 19개 중 1개만 맞히고 hiphop_twostep으로 답했다(전체 44/64). 시드와 학습 데이터를 바꿔 20번 학습해도 모두 이 영상을 틀렸다.
+  - 360° 회전은 "앞"과 "옆"의 구분을 지운다. 그래서 폭을 90° 이하로 제한하고, 그 안에서는 교차검증만으로 ±60°를 골랐다.
+  - 즉 **테스트 결과를 한 번 보고 설계를 바꿨다.** 그래서 최종 모델의 테스트 점수는 완전히 처음 보는 시험의 점수가 아니다.
+- **5개 평균**은 시드에 따른 운을 줄인다(새 분할에서 89.9% → 91.8%).
+- **효과가 없던 시도**(회전 없이 하나씩, 분할 3가지 x 시드 3개, 기준 83.1%): 노이즈 추가 82.8%, 강한 규제 81.1%, 양발 동시성 특징 83.0%, 빠르기 바꾸기 83.5%. 회전 학습 모델을 두 배로 키우거나 두 배 오래 학습해도 5개 평균은 나아지지 않았다.
 - 실험 4(100↔130 BPM 일반화)는 BPM 구분을 없애면서 진행하지 않았다.
 
 ### 3.5 테스트 영상 결과 (다른 사람이 춘 영상)
 
 - 영상: `data/test_videos/<step>/<step>_test1.mp4`, 스텝당 1개, 1080×1920, 30fps, 3.3~10.1초. 학습·검증 88개에 들어가지 않고, 학습 영상에 나오지 않는 다른 사람이 춘 영상이다.
-- 관절: `p1_create_raw_keypoints.py --local --test` → `data/test_keypoints/` (포즈 검출 1067/1068 프레임).
-- 모델: 저장소의 `checkpoints/best_cnn.pth`(p3, 최종 설정). 영상 판정은 조각 확률의 평균.
+- 직접 촬영하지 않은 이유: 테스트 영상까지 직접 촬영했으면 좋았겠지만, 학습 데이터에 작성자가 직접 촬영한 영상이 들어 있어 테스트는 다른 사람이 나오는 영상으로 대체했다.
+- 관절: `p1_create_raw_keypoints.py --test` → `data/test_keypoints/` (포즈 검출 1067/1068 프레임).
+- 모델: 저장소의 `checkpoints/best_cnn.pth`(p3, 최종 설정, 5개 평균). 영상 판정은 조각 확률의 평균.
 
 | 테스트 영상 | 길이 | 조각 수 | 조각 정확도 | 영상 판정 | 정답 확률(평균) |
 |---|---|---|---|---|---|
-| charleston_test1 | 10.1초 | 19 | 79% (틀린 4개: hiphop 3, penguin 1) | charleston (정답) | 0.72 |
-| crab_test1 | 6.6초 | 12 | 100% | crab (정답) | 0.96 |
+| charleston_test1 | 10.1초 | 19 | 79% (틀린 4개: hiphop 3, penguin 1) | charleston (정답) | 0.70 |
+| crab_test1 | 6.6초 | 12 | 100% | crab (정답) | 0.95 |
 | hiphop_twostep_test1 | 5.5초 | 9 | 100% | hiphop_twostep (정답) | 0.94 |
-| penguin_test1 | 3.3초 | 5 | 100% | penguin (정답) | 0.98 |
-| runningman_reverse_test1 | 10.1초 | 19 | 100% | runningman_reverse (정답) | 0.98 |
+| penguin_test1 | 3.3초 | 5 | 100% | penguin (정답) | 0.97 |
+| runningman_reverse_test1 | 10.1초 | 19 | 100% | runningman_reverse (정답) | 0.99 |
 | **전체** | | **64** | **93.8%** | **5/5** | |
 
-- 처음 보는 사람의 춤에서도 5개 스텝을 모두 맞혔다. 교차검증(조각 77.7%, 영상 87.5%)보다 높지만, 스텝당 영상 1개라 표본이 작다. 영상 하나가 틀리면 영상 단위 정답률이 20%p 바뀐다.
+- 처음 보는 사람의 춤에서도 5개 스텝을 모두 맞혔다. 교차검증(조각 86.2%, 영상 90.9%)보다 높지만, 스텝당 영상 1개라 표본이 작다. 영상 하나가 틀리면 영상 단위 정답률이 20%p 바뀐다.
 - 교차검증과 마찬가지로 charleston이 가장 약하다. 다만 테스트에서는 crab 쏠림이 없었다.
+- 회전 학습 전 모델도 60/64로 같았다. 테스트 영상은 4개가 정면에 가까워, 옆모습이 좋아진 효과는 여기서 보이지 않는다.
 
 ---
 
@@ -207,20 +249,19 @@ p6_make_demo.py                  데모 영상 (원본 + 골격 + 예측)
 
 ![confusion matrix](figures/confusion_matrix.png)
 
-- 88개 중 77개 정답(87.5%). crab(26/26), hiphop_twostep(10/10), runningman_reverse(12/12)은 모두 맞혔다.
-- **틀린 11개가 모두 crab으로 예측됐다**: charleston 7개, penguin 4개. crab 원본이 13개로 가장 많고 47초 영상도 있어, 애매하면 crab으로 찍는 경향이 남아 있다. crab을 8개로 줄이면 이 경향이 사라진다(3.3절).
-- charleston이 가장 약하다(17/24).
+- 88개 중 80개 정답(90.9%). hiphop_twostep(10/10), runningman_reverse(12/12)은 모두 맞혔다. crab 24/26, charleston 21/24, penguin 13/16.
+- **crab 쏠림이 줄었다**: 회전 학습 전에는 오답 11개가 모두 crab이었다(charleston 7개, penguin 4개). 지금은 8개 중 5개다. 대신 crab을 penguin으로 틀린 영상이 2개(crab_1과 반전본) 생겼다.
+- penguin이 가장 약하다(13/16). 옆모습과 비스듬한 뒷모습을 틀린다.
 
 ### 4.2 영상 단위 오답 (`docs/figures/per_video.csv`)
 
 | 영상 | 정답 | 예측 | 그 영상의 조각 정확도 |
 |---|---|---|---|
-| charleston_19, charleston_7 (반전 짝) | charleston | crab | 36%, 43% |
-| charleston_10, charleston_22 (반전 짝) | charleston | crab | 22%, 44% |
-| charleston_13 | charleston | crab | 11% |
-| charleston_12, charleston_16 | charleston | crab | 36%, 20% |
-| penguin_1, penguin_9 (반전 짝) | penguin | crab | 0%, 0% |
-| penguin_5, penguin_13 (반전 짝) | penguin | crab | 0%, 25% |
+| charleston_10, charleston_22 (반전 짝) | charleston | crab | 28%, 56% |
+| charleston_19 (charleston_7의 반전) | charleston | crab | 71% |
+| penguin_1, penguin_9 (반전 짝) | penguin | charleston, crab | 9%, 9% |
+| penguin_5 | penguin | crab | 0% |
+| crab_1, crab_14 (반전 짝) | crab | penguin | 33%, 44% |
 
 - 대부분 원본과 반전본이 함께 틀린다. 좌우가 아니라 영상 자체(사람·촬영)가 어려운 경우다.
 
@@ -263,7 +304,7 @@ cd final_project
 
 # 영상이 있을 때 (영상은 저작권 문제로 GitHub에 올리지 않음)
 python scripts/p0_mirror_videos.py
-python scripts/p1_create_raw_keypoints.py --local
+python scripts/p1_create_raw_keypoints.py
 python scripts/p1_3_analyze_postprocessing.py
 
 # 영상 없이 여기서부터 재현 가능 (data/raw_keypoints/*.npz 88개가 저장소에 포함)
@@ -271,14 +312,15 @@ python scripts/p2_create_dataset.py
 python scripts/p3_train_mlp.py
 python scripts/p4_predict.py data/raw_keypoints/penguin/penguin_2.npz
 python scripts/p5_run_experiments.py
+python scripts/p5_run_experiments.py --repeat    # 새 분할 5가지에서 재확인
 python scripts/p4_predict.py data/test_keypoints/charleston/charleston_test1.npz   # 테스트 영상 (npz 포함)
 ```
 
-- 고정한 시드: 분할 `SEED = 42`(p2), 학습 `torch.manual_seed(42)`(p3), fold 배정 `FOLD_SEED = 0`과 fold별 학습 시드 0~4(p5). 같은 데이터로 p5를 두 번 돌려 소수점까지 같은 결과를 확인했다.
-- 설정은 모두 코드 위쪽 상수에 있다: `FEATURE_SET`, `NORMALIZE`, `VELOCITY`, `ROOT_MOTION`(features.py), `MAX_WINDOWS_PER_VIDEO`, `SEQ_LENGTH`, `STRIDE`(p2), `MODEL_TYPE`, `CLASS_WEIGHTS`(p3), `N_FOLDS`(p5).
+- 고정한 시드: 분할 `SEED = 42`(p2), 학습 시드 42~46(p3), fold 배정 `FOLD_SEED = 0`과 fold별 학습 시드 0~4(p5). 같은 데이터로 p5를 두 번 돌려 소수점까지 같은 결과를 확인했다.
+- 설정은 모두 코드 위쪽 상수에 있다: `FEATURE_SET`, `NORMALIZE`, `VELOCITY`, `ROOT_MOTION`(features.py), `MAX_WINDOWS_PER_VIDEO`, `SEQ_LENGTH`, `STRIDE`(p2), `MODEL_TYPE`, `CLASS_WEIGHTS`, `ROTATE`, `MAX_ANGLE`, `MEMBERS`(p3), `N_FOLDS`(p5).
 - 학습 때 쓴 특징 설정은 `data/dataset/feature_meta.json`, 모델 종류는 `checkpoints/model_meta.json`에 자동 기록된다. p4는 이 두 파일을 읽어서 학습 때와 똑같이 처리한다.
 - 제외한 영상은 `data/excluded/`에 그대로 있어 되돌릴 수 있다.
-- 실행 환경: Windows 11, CPU. 한 번 학습하는 데 수십 초, p5 전체(50번 학습)는 약 15분이 걸린다.
+- 실행 환경: Windows 11, CPU. 한 번 학습하는 데 수십 초, p5 전체(80번 학습)는 약 15분이 걸린다.
 
 ---
 
@@ -288,7 +330,7 @@ python scripts/p4_predict.py data/test_keypoints/charleston/charleston_test1.npz
 |---|---|---|---|
 | 1 | 환경을 활성화하지 않고 실행하면 scipy가 0xc06d007f로 죽음 | conda 환경의 DLL 경로가 PATH에 없음 | Anaconda Prompt에서 `conda activate ai_ml_final` 후 실행 |
 | 2 | Windows 콘솔에서 출력하다 `UnicodeEncodeError` | 콘솔 인코딩이 cp949 | 출력 문자를 ASCII로 변경 |
-| 3 | `--local` 모드인데 pytubefix 없다고 실패 | YouTube 모드용 import가 파일 맨 위에 있음 | YouTube 함수 안으로 import를 옮김 |
+| 3 | `--local` 모드인데 pytubefix 없다고 실패 | YouTube 모드용 import가 파일 맨 위에 있음 | YouTube 함수 안으로 import를 옮김 (이후 쓰지 않는 YouTube 다운로드 기능은 삭제) |
 | 4 | 영상이 바뀌어도 이전 영상의 추적 상태가 남음 | MediaPipe Pose 객체 하나를 모든 영상에 재사용 | 영상마다 새로 만들고 닫음 |
 | 5 | 포즈가 하나도 안 잡힌 npz에서 p2가 죽음 | 빈 배열 처리가 없음 | 분할 전에 빈 파일을 제외하고 알림 |
 | 6 | 발끝 방향 지표가 2884°처럼 폭주 | 각도 unwrap이 잡음에 누적됨 | 영상 평균 방향 기준 원형 차이로 계산 |
@@ -307,14 +349,17 @@ python scripts/p4_predict.py data/test_keypoints/charleston/charleston_test1.npz
 | 19 | "골반 고정 때문에 정확도가 낮다"는 가설 | 춤에서는 골반도 움직임 | 골반 이동 옵션을 만들어 5-fold로 비교: 정확도 같고(78.3% vs 77.7%) 더 불안정 → 골반 고정 유지 |
 | 20 | **정확도가 분할에 따라 ±14%p 흔들림** | 검증 영상이 적고, 47초 영상 하나가 검증 조각의 49%를 차지 | 5-fold 교차검증 + 영상별 같은 비중 채점 → ±4.6%p |
 | 21 | 오답이 모두 crab으로 예측됨 | crab 원본이 가장 많고 긴 영상 포함 | crab 8개로 줄이는 실험에서 쏠림 해소(84.0%) 확인. 최종 데이터는 13개 유지 |
+| 22 | 옆모습 영상의 정답률이 절반 수준 | 옆에서 찍은 영상이 적고 두 발이 겹침 | 학습 조각을 ±60° 안에서 무작위 회전 (새 분할에서 옆모습 56% → 72%) |
+| 23 | 360° 회전 모델이 교차검증은 높은데 테스트의 charleston을 틀림 | 앞으로 차기와 옆으로 딛기의 구분이 지워짐 | 회전 폭을 ±60°로 제한 |
+| 24 | 시드만 바꿔도 영상 정답률이 83.0~87.5%로 흔들림 | 데이터가 작아 학습 결과가 초기값에 민감 | 시드가 다른 모델 5개의 확률 평균 |
 
 ---
 
 ## 7. 한계와 남은 작업
 
-1. **테스트 세트가 작다**: 스텝당 1개, 모두 5개다(3.5절). 사람·촬영 환경이 다른 영상을 스텝당 여러 개로 늘려야 결과를 믿을 수 있다.
+1. **테스트 세트가 작다**: 스텝당 1개, 모두 5개다(3.5절). 사람·촬영 환경이 다른 영상을 스텝당 여러 개로 늘려야 결과를 믿을 수 있다. 회전 폭을 정할 때 테스트 결과를 한 번 참고했으므로(3.4절), 새 테스트 영상으로 다시 확인해야 한다.
 2. **데이터 불균형**: hiphop_twostep은 원본 5개(21초)뿐이고, crab은 13개(139초)다. crab으로 쏠리는 오답이 남아 있다. 다른 사람·출처의 영상을 고르게 늘리는 것이 근본 해결이다.
-3. **charleston이 가장 약하다**(17/24). crab과 1초 조각 안에서 비슷해 보이는 것으로 보인다.
+3. **옆모습이 여전히 약하다**: 새 분할 평균 75.0%로 그 외 영상(96.8%)보다 낮다. 특히 옆모습 penguin은 원본이 1개뿐이고 거의 다 틀린다. 옆모습 영상을 더 찍어야 한다.
 4. **빠진 프레임 처리**: 분류 입력에서는 포즈가 빠진 프레임을 보간 없이 이어 붙인다.
 5. **데모 영상**: `p6_make_demo.py`가 원본 영상 + 골격 + 1초 단위 예측 + 스텝별 확률 + 최종 판정을 한 화면에 그린다. 제출용은 `--test`로 만들며 학습에 쓰지 않은 테스트 영상 5개만 보여 준다. 영상 판정은 모두 맞아서, 틀린 장면은 charleston_test1에서 예측이 틀린 순간을 0.5배속으로 다시 보여 준다.
 6. LSTM은 시도하지 않았다(1D CNN으로 대체).

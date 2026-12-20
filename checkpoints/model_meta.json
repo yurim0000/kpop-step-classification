@@ -1,5 +1,6 @@
 {
   "model_type": "cnn",
+  "members": 5,
   "checkpoint": "best_cnn.pth",
   "seq_shape": [
     30,

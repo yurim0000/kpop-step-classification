@@ -11,7 +11,7 @@ MediaPipe BlazePose 3D 관절 좌표(하체 10개 관절)로 K-pop 기본 스텝
 | `runningman_reverse` | 제자리에서 발을 뒤로 끄는 런닝맨 |
 
 - 입력: 1초(30프레임) 조각, 프레임당 하체 10개 관절의 위치와 속도 (30 x 60)
-- 모델: 1D CNN (기준 모델: 제공된 MLP)
+- 모델: 1D CNN 5개의 예측 평균, 학습 때 춤추는 방향을 ±60° 안에서 무작위로 회전 (기준 모델: 제공된 MLP)
 - 결과 (5-fold 교차검증, 영상 88개, 각 영상은 그 영상을 학습하지 않은 모델이 예측)
 
 | 모델 | 영상별 조각 정확도 | 영상 단위 정답률 |
@@ -19,11 +19,15 @@ MediaPipe BlazePose 3D 관절 좌표(하체 10개 관절)로 K-pop 기본 스텝
 | MLP (기준, 위치만) | 45.6% | 45.5% |
 | MLP + 속도 | 56.4% | 61.4% |
 | 1D CNN + 속도 | 76.2% | 81.8% |
-| **1D CNN + 속도 + 클래스 균형 (최종)** | **77.7%** | **87.5%** |
+| 1D CNN + 속도 + 클래스 균형 | 77.7% | 87.5% |
+| + 회전 학습 | 84.1% | 89.8% |
+| **+ 회전 학습 + 5개 평균 (최종)** | **86.2%** | **90.9%** |
 
-테스트 영상(학습 영상에 없는 다른 사람이 춘 영상, 스텝당 1개, 모두 5개): **영상 5/5 정답, 1초 조각 60/64 (93.8%)**
+최종 모델을 고를 때 쓰지 않은 새 분할 5가지에서도 영상 단위 정답률 평균이 85.5% → **91.8%** 로 올랐습니다 (`p5_run_experiments.py --repeat`).
 
-데모 영상 (1분 4초, 테스트 영상 5개 + 틀린 순간 0.5배속 다시 보기)은 저장소에 올리지 않고 E-class로 제출합니다. 만드는 명령은 아래 "4. 테스트 영상"에 있습니다.
+테스트 영상(학습 영상에 없는 다른 사람이 춘 영상, 스텝당 1개, 모두 5개): **영상 5/5 정답, 1초 조각 60/64 (93.8%)**. 회전 폭을 정할 때 이 결과를 한 번 참고했습니다 (REPORT 3.4절).
+
+데모 영상 (1분 2초, 테스트 영상 5개 + 틀린 순간 0.5배속 다시 보기)은 저장소에 올리지 않고 E-class로 제출합니다. 만드는 명령은 아래 "4. 테스트 영상"에 있습니다.
 
 자세한 설계, 실험, 분석은 [docs/REPORT.md](docs/REPORT.md)에 있습니다.
 Assignment 02(3D 모션 데이터 후처리) PPT는 [docs/Assignment02_3D_motiondata.pptx](docs/Assignment02_3D_motiondata.pptx)입니다.
@@ -77,12 +81,13 @@ python scripts/p4_predict.py data/test_keypoints/crab/crab_test1.npz   # 예측�
 | 단계 | 명령 | 하는 일 | 결과 |
 |---|---|---|---|
 | 0 | `python scripts/p0_mirror_videos.py` | 영상 좌우반전 증강, 원본-반전 짝 기록 | `data/raw_videos/` 에 반전 영상, `data/mirror_pairs.json` |
-| 1 | `python scripts/p1_create_raw_keypoints.py --local` | 영상에서 MediaPipe 3D·2D 관절 추출 (이미 추출한 파일은 건너뜀) | `data/raw_keypoints/<step>/*.npz` |
+| 1 | `python scripts/p1_create_raw_keypoints.py` | 영상에서 MediaPipe 3D·2D 관절 추출 (이미 추출한 파일은 건너뜀) | `data/raw_keypoints/<step>/*.npz` |
 | 1-3 | `python scripts/p1_3_analyze_postprocessing.py` | 후처리 전후 비교 (Assignment 02) | `data/output/all_metrics.csv`, 그래프 |
 | 2 | `python scripts/p2_create_dataset.py` | 특징 생성, 1초 조각, 영상 단위 train/val 분할 | `data/dataset/` |
 | 3 | `python scripts/p3_train_mlp.py` | 모델 학습 (`MODEL_TYPE = "cnn"` 또는 `"mlp"`) | `checkpoints/best_<type>.pth`, `model_meta.json` |
 | 4 | `python scripts/p4_predict.py <npz>` | 영상 1개 예측 + 3D 뷰어 + Unity CSV | 콘솔, http://localhost:8080 |
 | 5 | `python scripts/p5_run_experiments.py` | 5-fold 교차검증 실험 표 (약 15분) | `docs/figures/` |
+| 5 | `python scripts/p5_run_experiments.py --repeat` | 새 분할 5가지에서 최종 모델 재확인 | `docs/figures/repeated_cv.csv` |
 | 6 | `python scripts/p6_make_demo.py` | 데모 영상 (원본 + 골격 + 예측) | `data/output/demo.mp4` |
 
 - 영상은 저작권 때문에 저장소에 넣지 않았습니다. 0·1단계와 6단계는 영상이 있을 때만 돌아갑니다. 영상 없이도 2~5단계는 그대로 재현됩니다.
@@ -97,7 +102,7 @@ data/test_keypoints/<step>/<step>_test1.npz (관절 좌표, 저장소에 포함)
 ```
 
 ```bash
-python scripts/p1_create_raw_keypoints.py --local --test     # -> data/test_keypoints/
+python scripts/p1_create_raw_keypoints.py --test     # -> data/test_keypoints/
 python scripts/p4_predict.py data/test_keypoints/crab/crab_test1.npz
 python scripts/p6_make_demo.py --test --seconds 11            # -> data/output/demo_test.mp4 (테스트 5개 + 틀린 순간 0.5배속 다시 보기)
 ```
@@ -117,6 +122,8 @@ python scripts/p6_make_demo.py --test --seconds 11            # -> data/output/d
 | | `SEED` | 42 | 분할 시드 |
 | `scripts/p3_train_mlp.py` | `MODEL_TYPE` | `"cnn"` | `"mlp"` 로 바꾸면 기준 모델 |
 | | `CLASS_WEIGHTS` | `True` | 클래스 불균형 보정 |
+| | `ROTATE`, `MAX_ANGLE` | cnn만 `True`, 60 | 학습 조각을 수직축으로 ±60° 안에서 무작위 회전 |
+| | `MEMBERS` | cnn 5, mlp 1 | 시드를 바꿔 학습해 확률을 평균 내는 모델 수 |
 | `scripts/p5_run_experiments.py` | `N_FOLDS` | 5 | 교차검증 fold 수 |
 
 학습 때 쓴 특징 설정은 `data/dataset/feature_meta.json`, 모델 종류는 `checkpoints/model_meta.json`에 자동 기록되고, p4와 p6은 이 파일을 읽어 학습 때와 똑같이 처리합니다.
@@ -131,7 +138,7 @@ data/test_keypoints/ 테스트 영상 관절 좌표 .npz (5개)
 data/mirror_pairs.json  원본-반전 짝
 data/excluded/      발 가시성이 나빠 제외한 영상의 번호 대응표
 data/dataset/       feature_meta.json, labels.json (나머지는 p2가 생성)
-checkpoints/        best_cnn.pth (최종), best_mlp.pth (기준), model_meta.json
+checkpoints/        best_cnn.pth (최종, 모델 5개 포함), best_mlp.pth (기준), model_meta.json
 docs/REPORT.md      보고서
 docs/figures/       실험 표, 그래프, 혼동행렬
 docs/Assignment02_3D_motiondata.pptx  Assignment 02 PPT (4장)

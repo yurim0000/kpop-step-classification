@@ -11,7 +11,7 @@ of the train/validation split (otherwise validation would contain near-copies of
 Run from final_project/ (needs ffmpeg, included in the ai_ml_final env):
     python scripts/p0_mirror_videos.py
 Then extract keypoints for the new files:
-    python scripts/p1_create_raw_keypoints.py --local
+    python scripts/p1_create_raw_keypoints.py
 """
 import json
 import re
