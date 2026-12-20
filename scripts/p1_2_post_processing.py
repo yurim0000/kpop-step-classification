@@ -112,7 +112,7 @@ def export_unity_csv(motion, output_path):
     print(f"Total rows: {len(df)}")
 
 def main():
-    paths = glob(f"{RAW_KEYPOINTS_DIR}/*.npz")
+    paths = glob(f"{RAW_KEYPOINTS_DIR}/*/*.npz")
     print(f"Found {len(paths)} raw keypoint files")
 
     for path in paths:

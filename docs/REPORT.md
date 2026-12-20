@@ -15,7 +15,7 @@ MediaPipe BlazePose 3D 관절 좌표로 K-pop 기본 스텝 5가지를 분류하
 | MediaPipe 3D 좌표 입력 | 충족 | `pose_world_landmarks` (미터 단위, 골반 중심 원점) |
 | PyTorch 모델 | 충족 | MLP(기준), 1D CNN(최종) |
 | 학습에 안 쓴 영상으로 테스트 | 충족 | 학습 영상에 없는 다른 사람이 춘 영상, 스텝당 1개, 모두 5개: 영상 5/5 정답, 1초 조각 60/64(93.8%) (3.5절) |
-| 데모 영상(1~3분), 틀린 예측 포함 | 충족 | `p6_make_demo.py --test --seconds 11` → [`docs/demo_test.mp4`](demo_test.mp4) (1분 7초): 테스트 영상 5개 전체 + 교차검증에서 틀린 영상 2개(penguin_5, penguin_1, 둘 다 crab으로 예측) |
+| 데모 영상(1~3분), 틀린 예측 포함 | 충족 | `p6_make_demo.py --test --seconds 11` → `data/output/demo_test.mp4` (1분 4초, 저장소에는 없고 E-class로 제출): 테스트 영상 5개 전체 + charleston_test1에서 예측이 틀린 순간 0.5배속 다시 보기 |
 
 ---
 
@@ -223,7 +223,6 @@ p6_make_demo.py                  데모 영상 (원본 + 골격 + 예측)
 | penguin_5, penguin_13 (반전 짝) | penguin | crab | 0%, 25% |
 
 - 대부분 원본과 반전본이 함께 틀린다. 좌우가 아니라 영상 자체(사람·촬영)가 어려운 경우다.
-- 데모 영상의 틀린 예측 장면으로 penguin_1(조각 전부 crab으로 예측)을 쓸 수 있다.
 
 ### 4.3 후처리 분석 (Assignment 02와 공유)
 
@@ -317,5 +316,5 @@ python scripts/p4_predict.py data/test_keypoints/charleston/charleston_test1.npz
 2. **데이터 불균형**: hiphop_twostep은 원본 5개(21초)뿐이고, crab은 13개(139초)다. crab으로 쏠리는 오답이 남아 있다. 다른 사람·출처의 영상을 고르게 늘리는 것이 근본 해결이다.
 3. **charleston이 가장 약하다**(17/24). crab과 1초 조각 안에서 비슷해 보이는 것으로 보인다.
 4. **빠진 프레임 처리**: 분류 입력에서는 포즈가 빠진 프레임을 보간 없이 이어 붙인다.
-5. **데모 영상**: `p6_make_demo.py`가 원본 영상 + 골격 + 1초 단위 예측 + 스텝별 확률 + 최종 판정을 한 화면에 그린다. 제출용은 `--test`로 만든 `docs/demo_test.mp4`다(테스트 영상 5개 + 교차검증 오답 2개). 테스트 영상은 영상 판정이 모두 맞아서, 틀린 장면은 charleston_test1의 조각 오답과 교차검증 오답 영상으로 보여 준다.
+5. **데모 영상**: `p6_make_demo.py`가 원본 영상 + 골격 + 1초 단위 예측 + 스텝별 확률 + 최종 판정을 한 화면에 그린다. 제출용은 `--test`로 만들며 학습에 쓰지 않은 테스트 영상 5개만 보여 준다. 영상 판정은 모두 맞아서, 틀린 장면은 charleston_test1에서 예측이 틀린 순간을 0.5배속으로 다시 보여 준다.
 6. LSTM은 시도하지 않았다(1D CNN으로 대체).

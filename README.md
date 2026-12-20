@@ -23,7 +23,7 @@ MediaPipe BlazePose 3D 관절 좌표(하체 10개 관절)로 K-pop 기본 스텝
 
 테스트 영상(학습 영상에 없는 다른 사람이 춘 영상, 스텝당 1개, 모두 5개): **영상 5/5 정답, 1초 조각 60/64 (93.8%)**
 
-데모 영상 (1분 7초, 테스트 영상 5개 + 교차검증 오답 2개): [docs/demo_test.mp4](docs/demo_test.mp4)
+데모 영상 (1분 4초, 테스트 영상 5개 + 틀린 순간 0.5배속 다시 보기)은 저장소에 올리지 않고 E-class로 제출합니다. 만드는 명령은 아래 "4. 테스트 영상"에 있습니다.
 
 자세한 설계, 실험, 분석은 [docs/REPORT.md](docs/REPORT.md)에 있습니다.
 Assignment 02(3D 모션 데이터 후처리) PPT는 [docs/Assignment02_3D_motiondata.pptx](docs/Assignment02_3D_motiondata.pptx)입니다.
@@ -32,11 +32,17 @@ Assignment 02(3D 모션 데이터 후처리) PPT는 [docs/Assignment02_3D_motion
 
 ## 1. 설치
 
-[Miniconda](https://docs.conda.io/en/latest/miniconda.html) 또는 Anaconda가 필요합니다.
+Python 3.10이 필요합니다.
 
 ```bash
 git clone https://github.com/yurim0000/kpop-step-classification.git
 cd kpop-step-classification
+pip install -r requirements.txt
+```
+
+conda를 쓰면 `pip install` 대신 아래 두 줄로 설치합니다 (데모 영상을 만드는 6단계에 필요한 ffmpeg까지 설치됩니다).
+
+```bash
 conda env create -f environment.yml
 conda activate ai_ml_final
 ```
@@ -58,6 +64,15 @@ python scripts/p4_predict.py data/raw_keypoints/penguin/penguin_2.npz
 - Unity용 CSV가 `data/output/<영상>_<예측>.csv`로 저장됩니다.
 
 ## 3. 전체 파이프라인
+
+영상 없이 처음부터 다시 실행하는 순서입니다.
+
+```bash
+python scripts/p1_2_post_processing.py      # 선택: 제공된 높이 보정. 결과는 data/processed/, 최종 모델은 쓰지 않음
+python scripts/p2_create_dataset.py         # 데이터셋 만들기
+python scripts/p3_train_mlp.py              # 학습
+python scripts/p4_predict.py data/test_keypoints/crab/crab_test1.npz   # 예측과 3D 화면
+```
 
 | 단계 | 명령 | 하는 일 | 결과 |
 |---|---|---|---|
@@ -84,7 +99,7 @@ data/test_keypoints/<step>/<step>_test1.npz (관절 좌표, 저장소에 포함)
 ```bash
 python scripts/p1_create_raw_keypoints.py --local --test     # -> data/test_keypoints/
 python scripts/p4_predict.py data/test_keypoints/crab/crab_test1.npz
-python scripts/p6_make_demo.py --test --seconds 11            # -> data/output/demo_test.mp4 (테스트 5개 + 교차검증 오답 2개)
+python scripts/p6_make_demo.py --test --seconds 11            # -> data/output/demo_test.mp4 (테스트 5개 + 틀린 순간 0.5배속 다시 보기)
 ```
 
 ## 5. 설정
@@ -118,7 +133,6 @@ data/excluded/      발 가시성이 나빠 제외한 영상의 번호 대응표
 data/dataset/       feature_meta.json, labels.json (나머지는 p2가 생성)
 checkpoints/        best_cnn.pth (최종), best_mlp.pth (기준), model_meta.json
 docs/REPORT.md      보고서
-docs/demo_test.mp4  데모 영상 (테스트 영상 + 오답 예시)
 docs/figures/       실험 표, 그래프, 혼동행렬
 docs/Assignment02_3D_motiondata.pptx  Assignment 02 PPT (4장)
 docs/assignment02/  Assignment 02 그림·실험 스크립트

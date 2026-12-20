@@ -9,13 +9,14 @@ Two modes
            train on it (same setup as the final model of p5_run_experiments.py)
            clips: per step the best-predicted source videos, plus wrongly predicted ones
   --test   held-out test videos (data/test_videos/<step>/*.mp4, keypoints from
-           `p1_create_raw_keypoints.py --local --test`), predicted by the model trained by p3,
-           followed by --wrong N cross-validation videos whose verdict was wrong (0 to skip)
+           `p1_create_raw_keypoints.py --local --test`), predicted by the model trained by p3.
+           Only unseen videos are shown; the moments the model gets wrong are replayed at half speed
 
 Run from final_project/ :
     python scripts/p6_make_demo.py              # -> data/output/demo.mp4
     python scripts/p6_make_demo.py --test       # -> data/output/demo_test.mp4
-Options: --per-step N (correct clips per step, default 2), --wrong N (default 2), --seconds S (max per clip)
+Options: --per-step N (correct clips per step, default 2), --wrong N (wrong clips, cross-validation mode only, default 2),
+         --seconds S (max per clip)
 """
 import argparse
 import json
@@ -126,6 +127,7 @@ def draw_skeleton(frame, lm):
 
 
 def clip_frames(video, npz, probs, names, true_name, max_sec, index, total):
+    """-> (frames, verdict correct?, [prediction correct? per video frame])"""
     z = np.load(npz, allow_pickle=True)
     img_rows = z["image"].reshape(-1, 6)
     img_rows = img_rows[np.lexsort((img_rows[:, 1], img_rows[:, 0]))].reshape(-1, 33, 6)
@@ -147,7 +149,7 @@ def clip_frames(video, npz, probs, names, true_name, max_sec, index, total):
 
     cap = cv2.VideoCapture(str(video))
     n = int(min(cap.get(cv2.CAP_PROP_FRAME_COUNT), max_sec * FPS))
-    out, cur = [], np.full(len(names), 1 / len(names))
+    out, flags, cur = [], [], np.full(len(names), 1 / len(names))
     for f in range(n):
         ok, frame = cap.read()
         if not ok:
@@ -189,9 +191,25 @@ def clip_frames(video, npz, probs, names, true_name, max_sec, index, total):
             text(d, (px, 945), f"{KO.get(final_name, final_name)}  ({'정답' if ok_final else '오답'})",
                  F["h1"], GREEN if ok_final else RED)
         out.append(np.array(img))
+        flags.append(good)
     # hold the last frame 1.5 s so the verdict can be read
     out += [out[-1]] * int(1.5 * FPS)
-    return out, ok_final
+    return out, ok_final, flags
+
+
+def wrong_replay(frames, flags, pad=FPS // 2):
+    """The wrongly predicted moments (with pad frames before and after) at half speed."""
+    show = np.zeros(len(flags), bool)
+    for f in np.flatnonzero(~np.array(flags)):
+        show[max(0, f - pad):f + pad + 1] = True
+    out = []
+    for f in np.flatnonzero(show):
+        img = Image.fromarray(frames[f])
+        d = ImageDraw.Draw(img)
+        d.rounded_rectangle([W - 470, 60, W - 60, 130], 12, fill=ORANGE)
+        text(d, (W - 265, 95), "다시 보기 0.5배속", F["h2"], (255, 255, 255), "mm")
+        out += [np.array(img)] * 2
+    return out
 
 
 def write_video(chunks, path):
@@ -242,8 +260,7 @@ def main():
 
     raw_dir, test_dir = ROOT / "data" / "raw_videos", ROOT / "data" / "test_videos"
     cv_how = "5-fold 교차검증: 각 영상은 그 영상을 학습하지 않은 모델이 예측"
-    # items: (npz, video folder, probs, names); sections: (index of first item, card title, card lines)
-    items, sections, summary = [], [], []
+    items, summary = [], []   # items: (npz, video folder, probs, names)
     if args.test:
         preds, names = test_predictions()
         if not preds:
@@ -254,17 +271,8 @@ def main():
         n_win = sum(len(pr) for pr in preds.values())
         w_ok = sum(int((pr.argmax(1) == names.index(p.parent.name)).sum()) for p, pr in preds.items())
         summary.append(f"테스트 영상: {len(preds)}개 중 {n_ok}개 정답, 1초 조각 {n_win}개 중 {w_ok}개 정답 ({w_ok / n_win:.1%})")
-        how = "테스트 영상 (학습에 쓰지 않은 영상) + 교차검증에서 틀린 영상"
+        how = "학습에 쓰지 않은 테스트 영상으로 시연"
         out_path = ROOT / "data" / "output" / "demo_test.mp4"
-        if args.wrong:
-            cv, cv_names = cv_predictions()
-            _, wrong = pick_cv(cv, cv_names, 0, args.wrong)
-            sections.append((len(items), "틀린 예측 예시",
-                             ["교차검증에서 영상 전체 판정이 틀린 영상",
-                              "(각 영상은 그 영상을 학습하지 않은 fold 모델이 예측)"]))
-            items += [(p, raw_dir, cv[p], cv_names) for p in wrong]
-            cv_ok = sum(video_ok(pr, p, cv_names) for p, pr in cv.items())
-            summary.append(f"교차검증 전체: 영상 {len(cv)}개 중 {cv_ok}개 정답 ({cv_ok / len(cv):.1%})")
     else:
         preds, names = cv_predictions()
         good, wrong = pick_cv(preds, names, args.per_step, args.wrong)
@@ -274,28 +282,29 @@ def main():
         all_ok = sum(video_ok(pr, p, names) for p, pr in preds.items())
         summary.append(f"교차검증 전체: 영상 {len(preds)}개 중 {all_ok}개 정답 ({all_ok / len(preds):.1%})")
 
-    chunks = [[card_frame("K-pop 기본 스텝 분류 데모",
-                          ["• 크랩   • 펭귄   • 힙합 투스텝   • 찰스턴   • 리버스 런닝맨",
-                           "MediaPipe 3D 관절 좌표 (하체 10개) → 1D CNN",
-                           "1초(30프레임) 조각마다 예측하고, 영상 전체는 조각 확률의 평균으로 판정"],
-                          sub=how)] * int(4 * FPS)]
-    sec_at = {i: (t, ln) for i, t, ln in sections}
     results = []
-    for i, (p, vdir, pr, nm) in enumerate(items, 1):
-        if i - 1 in sec_at:
-            t, ln = sec_at[i - 1]
-            chunks.append([card_frame(t, ln)] * int(3 * FPS))
-        video = next(vdir.joinpath(p.parent.name).glob(f"{p.stem}.*"))
-        frames, ok = clip_frames(video, p, pr, nm, p.parent.name, args.seconds, i, len(items))
-        chunks.append(frames)
-        results.append(ok)
-        print(f"{i}/{len(items)} {p.parent.name}/{p.stem}: {'correct' if ok else 'WRONG'}", flush=True)
-    n_ok = sum(results)
-    chunks.append([card_frame("정리",
-                              [f"이 데모에서 {len(results)}개 중 {n_ok}개 정답, {len(results) - n_ok}개 오답"] + summary)]
-                  * int(5 * FPS))
+
+    def chunks():   # one clip at a time, so only one clip is in memory
+        yield [card_frame("K-pop 기본 스텝 분류 데모",
+                          ["• 크랩   • 펭귄   • 힙합 투스텝   • 찰스턴   • 리버스 런닝맨"], sub=how)] * int(4 * FPS)
+        replays = []
+        for i, (p, vdir, pr, nm) in enumerate(items, 1):
+            video = next(vdir.joinpath(p.parent.name).glob(f"{p.stem}.*"))
+            frames, ok, flags = clip_frames(video, p, pr, nm, p.parent.name, args.seconds, i, len(items))
+            results.append(ok)
+            print(f"{i}/{len(items)} {p.parent.name}/{p.stem}: {'correct' if ok else 'WRONG'}, "
+                  f"{flags.count(False)}/{len(flags)} frames wrong", flush=True)
+            if args.test and False in flags:
+                replays.append(wrong_replay(frames, flags))
+            yield frames
+        if replays:
+            yield [card_frame("모델이 틀린 순간 다시 보기", ["테스트 영상에서 예측이 틀린 구간 (0.5배속)"])] * int(3 * FPS)
+            yield from replays
+        yield [card_frame("정리", [f"이 데모에서 영상 {len(results)}개 중 {sum(results)}개 정답, "
+                                 f"{len(results) - sum(results)}개 오답"] + summary)] * int(5 * FPS)
+
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    sec = write_video(chunks, out_path)
+    sec = write_video(chunks(), out_path)
     print(f"saved -> {out_path}  ({sec:.0f} s)")
 
 
